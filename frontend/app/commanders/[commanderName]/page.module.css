@@ -346,6 +346,12 @@
   font-weight: 600;
 }
 
+.strategyPanel { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
+.strategyPanel h2, .strategyPanel p { margin: 0; }
+.strategyTags { display: flex; flex-wrap: wrap; gap: 6px; }
+.strategyTag { padding: 5px 9px; border: 1px solid #326992; border-radius: 999px; background: #162938; color: #91d4ff; font-size: 12px; font-weight: 650; }
+.strategySource { color: var(--text-muted); font-size: 12px; }
+
 @media (max-width: 720px) {
 	.page { padding: 18px 16px 40px; }
 	.logo { width: 130px; }

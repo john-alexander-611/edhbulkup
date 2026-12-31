@@ -17,6 +17,8 @@ from models.commander import Commander
 from models.deck import Deck
 from parse_input.parse_moxfield import parse_moxfield_csv, parse_plaintext_collection
 from services.deck_service import analyze_deck, load_decks, search_decks
+from create_cache.edhrec_raw import extract_commander_strategies
+from find_deck_matches import filter_strategies
 
 
 class FakeTagCache:
@@ -85,6 +87,42 @@ def test_parse_collection_csv_supports_card_name_header():
     export = io.StringIO("Quantity,Card Name\n4,Rat Colony\n")
 
     assert parse_moxfield_csv(export) == {"rat colony": 4}
+
+
+def test_parse_collection_csv_supports_dragon_shield_export():
+    export = io.StringIO(
+        "sep=,\n"
+        "Folder Name,Quantity,Trade Quantity,Card Name,Set Code,Set Name,"
+        "Card Number,Condition,Printing,Language,Price Bought,Date Bought\n"
+        "Bulk,2,0,Sol Ring,cmd,Commander,1,Near Mint,Normal,English,,\n"
+        'Bulk,1,0,"Aang, Swift Savior // Aang and La, Ocean\'s Fury",tla,'
+        'Avatar,204,Near Mint,Foil,English,,\n'
+    )
+
+    assert parse_moxfield_csv(export) == {
+        "sol ring": 2,
+        "aang, swift savior // aang and la, ocean's fury": 1,
+        "aang, swift savior": 1,
+    }
+
+
+def test_parse_collection_csv_supports_dragon_shield_header_variants():
+    export = io.StringIO(
+        '"sep=;"\n'
+        "Folder Name;Quantity;Card Name\n"
+        'Bulk;3;"Sol Ring"\n'
+    )
+
+    assert parse_moxfield_csv(export) == {"sol ring": 3}
+
+
+def test_parse_collection_csv_supports_dragon_shield_export_without_sep_line():
+    export = io.StringIO(
+        "Folder Name;Qty;Card Name\n"
+        'Bulk;2;"Sol Ring"\n'
+    )
+
+    assert parse_moxfield_csv(export) == {"sol ring": 2}
 
 
 def test_parse_plaintext_collection_ignores_print_details_and_foil_markers():
@@ -376,3 +414,67 @@ def test_load_decks_supports_empty_cache_and_reports_missing_cache(tmp_path):
     assert load_decks(empty_cache) == {}
     with pytest.raises(FileNotFoundError):
         load_decks(tmp_path / "missing.json")
+
+
+def test_extract_commander_strategies_normalizes_and_deduplicates_tags():
+    data = {
+        "tag_counts": [
+            {"slug": " proliferate ", "value": "Proliferate", "count": 200},
+            {"slug": "infect", "value": "Infect", "count": 300},
+            {"slug": "infect", "value": "Infect", "count": 250},
+            {"slug": "invalid", "value": "Invalid", "count": 0},
+            {"slug": "missing-count", "value": "Missing Count"},
+            None,
+        ]
+    }
+
+    assert extract_commander_strategies(data) == [
+        {"slug": "infect", "label": "Infect", "count": 300},
+        {"slug": "proliferate", "label": "Proliferate", "count": 200},
+    ]
+
+
+def test_deck_load_supports_optional_strategy_metadata():
+    deck = Deck.from_json("Atraxa", {
+        "identity": "UBGW",
+        "decklist": ["sol ring", "forest"],
+        "strategies": [{"slug": "infect", "label": "Infect", "count": 3631}],
+    })
+
+    assert deck.strategies == (
+        {"slug": "infect", "label": "Infect", "count": 3631},
+    )
+
+
+def test_strategy_filter_requires_all_selected_tags_in_top_five():
+    atraxa = make_deck("Atraxa", {"a"})
+    atraxa.strategies = tuple(
+        {"slug": slug, "label": slug.title(), "count": count}
+        for slug, count in (
+            ("infect", 3631),
+            ("plus-1-plus-1-counters", 2179),
+            ("planeswalkers", 1852),
+            ("proliferate", 1491),
+            ("tokens", 313),
+        )
+    )
+    lower_rank = make_deck("Other", {"a"})
+    lower_rank.strategies = tuple(
+        {"slug": slug, "label": slug.title(), "count": count}
+        for slug, count in (
+            ("combo", 213),
+            ("proliferate", 1491),
+            ("control", 277),
+            ("tokens", 313),
+            ("voltron", 53),
+            ("infect", 3631),
+        )
+    )
+
+    matches = search_decks(
+        [atraxa, lower_rank],
+        Collection({"a": 1}),
+        filters=[filter_strategies(["infect", "tokens"])],
+    )
+
+    assert [result.commander_name for result in matches] == ["Atraxa"]

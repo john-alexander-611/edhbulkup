@@ -24,17 +24,37 @@ def create_commander_json():
         if name not in commander_data:
             commander_data[name] = {
                 "identity": identity,
-                "decklist": []
+                "decklist": [],
+                "strategies": [],
             }
 
         commander_data[name]["decklist"].append(card_name)
+
+    strategy_query = """
+        SELECT commander, slug, label, deck_count, rank
+        FROM commander_strategies
+        ORDER BY commander, rank
+    """
+    table_exists = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='commander_strategies'"
+    ).fetchone()
+    if table_exists:
+        for name, slug, label, deck_count, rank in conn.execute(strategy_query):
+            if name not in commander_data:
+                continue
+            commander_data[name]["strategies"].append({
+                "slug": slug,
+                "label": label,
+                "count": deck_count,
+            })
 
     conn.close()
 
     json_data = {
         commander: {
             "identity": data["identity"],
-            "decklist": data["decklist"]
+            "decklist": data["decklist"],
+            "strategies": data["strategies"],
         }
         for commander, data in commander_data.items()
     }

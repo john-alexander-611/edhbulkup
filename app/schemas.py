@@ -31,6 +31,7 @@ class DeckMatchResponse(BaseModel):
     match_percentage: float
     owned_count: int
     deck_size: int
+    strategies: list[dict] = []
     image_url: str | None = None
 
 
@@ -66,6 +67,7 @@ class DeckAnalysisResponse(BaseModel):
     usd_price: float | None = None
     tcgplayer_id: int | None = None
     partner_commanders: list[CardPresentationResponse] = []
+    strategies: list[dict] = []
 
 
 class UploadCollectionResponse(BaseModel):

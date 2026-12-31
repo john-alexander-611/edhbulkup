@@ -32,8 +32,10 @@ from find_deck_matches import (
     filter_face_commanders,
     filter_partners,
     filter_commander_name,
+    filter_strategies,
     get_commander_suggestions,
     get_decks,
+    get_strategy_options,
 )
 from models.collection import Collection
 from parse_input.parse_moxfield import parse_moxfield_csv, parse_plaintext_collection
@@ -272,6 +274,7 @@ def search_commanders(
     exclude_partners: bool = Query(default=False),
     only_owned_commanders: bool = Query(default=False),
     exclude_commanders: list[str] = Query(default=[]),
+    strategies: list[str] = Query(default=[]),
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
 ):
@@ -285,6 +288,8 @@ def search_commanders(
 
     if name:
         filters.append(filter_commander_name(name))
+    if strategies:
+        filters.append(filter_strategies(strategies))
     if color:
         filters.append(filter_color_identity(color))
     selected_identity = "".join(identity_colors)
@@ -323,6 +328,10 @@ def search_commanders(
             commander_meta = get_commander_presentation(
                 scryfall_cache, result.commander_name
             )
+            result_deck = next(
+                (deck for deck in all_decks if deck.name == result.commander_name),
+                None,
+            )
             serialized_matches.append(
                 DeckMatchResponse(
                     commander_name=result.commander_name,
@@ -331,6 +340,7 @@ def search_commanders(
                     match_percentage=result.match_percentage,
                     owned_count=result.owned_count,
                     deck_size=result.deck_size,
+                    strategies=[dict(strategy) for strategy in (result_deck.strategies[:3] if result_deck else ())],
                     image_url=commander_meta["image_url"],
                 )
             )
@@ -444,6 +454,7 @@ async def commander_analysis(request: Request, commander_name: str):
         usd_price=commander_meta.get("usd_price"),
         tcgplayer_id=commander_meta.get("tcgplayer_id"),
         partner_commanders=partner_commanders,
+        strategies=[dict(strategy) for strategy in deck.strategies],
     )
 
 
@@ -499,6 +510,12 @@ def clear_collection(request: Request):
     """Clear the uploaded collection from the caller's session."""
     clear_uploaded_collection(request.state.session_id)
     return {"status": "success"}
+
+
+@app.get("/api/strategies")
+def strategy_options():
+    """Return curated community strategies available in cached commander data."""
+    return {"strategies": get_strategy_options()}
 
 
 if __name__ == "__main__":

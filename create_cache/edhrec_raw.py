@@ -274,3 +274,39 @@ async def _fetch_remaining_commander_pages(client: httpx.AsyncClient, first_page
             if name:
                 results.append({"name": name, "num_decks": view.get("num_decks")})
     return results
+
+
+def extract_commander_strategies(data: dict | None) -> list[dict]:
+    """Extract ranked community theme tags from a commander page response."""
+    if not isinstance(data, dict):
+        return []
+
+    entries = data.get("tag_counts")
+    if not isinstance(entries, list):
+        return []
+
+    strategies: list[dict] = []
+    seen: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        slug = str(entry.get("slug") or "").strip().lower()
+        label = str(entry.get("value") or "").strip()
+        count = entry.get("count")
+        if not slug or not label or slug in seen:
+            continue
+        if not isinstance(count, int):
+            continue
+        if count <= 0:
+            continue
+        seen.add(slug)
+        strategies.append({"slug": slug, "label": label, "count": count})
+
+    return sorted(strategies, key=lambda item: (-item["count"], item["label"].lower()))
+
+
+async def fetch_commander_strategies(client: httpx.AsyncClient, commander_name: str) -> list[dict]:
+    """Fetch and extract ranked community strategy tags for a commander."""
+    slug = slugify(commander_name)
+    data = await fetch_json(client, f"commanders/{slug}.json")
+    return extract_commander_strategies(data)

@@ -144,6 +144,18 @@ export default function CommanderPage() {
         <p data-testid="commander-match-stats">{analysis.match_percentage.toFixed(1)}% match · {analysis.owned_count} owned · {analysis.missing_count} missing</p>
       </div>
     </header>
+    {analysis.strategies?.length ? <section className={styles.strategyPanel} data-testid="strategy-panel">
+      <h2>Common Archetypes</h2>
+      <p>The five most common community strategies for this commander:</p>
+      <div className={styles.strategyTags} data-testid="strategy-tags">
+        {analysis.strategies.slice(0, 5).map((strategy) => (
+          <span className={styles.strategyTag} key={strategy.slug} data-testid={`strategy-tag-${strategy.slug}`}>
+            {strategy.label}
+          </span>
+        ))}
+      </div>
+      <p className={styles.strategySource}>Themes reflect EDHREC community deck trends, not a requirement for any one build.</p>
+    </section> : null}
     <section data-testid="decklist-section">
       <h2>Average Decklist</h2>
       <div className={styles.decklist} data-testid="decklist-columns">

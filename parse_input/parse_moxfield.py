@@ -2,7 +2,8 @@
 
 Only a card-name field (``Name`` or ``Card Name``) and a quantity field
 (``Count`` or ``Quantity``) are required. Other export-specific columns are
-ignored, so Moxfield and Archidekt exports can be read without conversion.
+ignored, so Moxfield, Archidekt, Dragon Shield, and Sorted exports can be read
+without conversion.
 """
 import csv
 import re
@@ -10,8 +11,8 @@ from collections import defaultdict
 from models.collection import Collection
 
 
-NAME_HEADERS = ("Name", "Card Name")
-QUANTITY_HEADERS = ("Count", "Quantity")
+NAME_HEADERS = ("Name", "Card Name", "CardName")
+QUANTITY_HEADERS = ("Count", "Quantity", "Qty")
 TEXT_COLLECTION_LINE = re.compile(
     r"^\s*(?P<quantity>\d+)\s+(?P<name>.+?)(?:\s+\([^)]+\)\s+\S+)?(?:\s+\*F\*)?\s*$"
 )
@@ -20,6 +21,11 @@ TEXT_COLLECTION_LINE = re.compile(
 def normalize(name: str) -> str:
     """Match the normalization used when building decklist_cards (build_cache.py)."""
     return name.strip().lower()
+
+
+def normalize_header(header: str) -> str:
+    """Normalize CSV header spelling for reliable export detection."""
+    return re.sub(r"[^a-z0-9]", "", header.lower())
 
 
 def split_dfc_names(name: str) -> list[str]:
@@ -55,11 +61,48 @@ def parse_moxfield_csv(path_or_fileobj, skipped: list[str] | None = None) -> dic
         should_close = False
 
     try:
-        reader = csv.DictReader(f)
+        first_line = f.readline()
+        separator_match = re.match(
+            r'^\s*[\'"]?\s*sep\s*=\s*(?P<separator>[,;])\s*[\'"]?\s*$',
+            first_line,
+            re.IGNORECASE,
+        )
+        if separator_match:
+            delimiter = separator_match["separator"]
+        else:
+            f.seek(0)
+            sample = f.read(8192)
+            f.seek(0)
+            try:
+                delimiter = csv.Sniffer().sniff(
+                    sample,
+                    delimiters=",;\t|",
+                ).delimiter
+            except csv.Error:
+                delimiter = ","
+
+        reader = csv.DictReader(f, delimiter=delimiter)
         fieldnames = reader.fieldnames or []
-        name_header = next((header for header in NAME_HEADERS if header in fieldnames), None)
+        normalized_fields = {
+            normalize_header(header): header
+            for header in fieldnames
+            if header
+        }
+        name_header = next(
+            (
+                normalized_fields[normalize_header(header)]
+                for header in NAME_HEADERS
+                if normalize_header(header) in normalized_fields
+            ),
+            None,
+        )
         quantity_header = next(
-            (header for header in QUANTITY_HEADERS if header in fieldnames), None
+            (
+                normalized_fields[normalize_header(header)]
+                for header in QUANTITY_HEADERS
+                if normalize_header(header) in normalized_fields
+            ),
+            None,
         )
         if not name_header or not quantity_header:
             found = ", ".join(fieldnames) if fieldnames else "no columns"

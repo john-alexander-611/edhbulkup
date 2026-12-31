@@ -38,7 +38,7 @@ def load_decks(json_path: Path | None = None) -> dict[str, Deck]:
 
 
 def load_collection(path: str) -> Collection:
-    """Parse a Moxfield-format CSV at path into a Collection."""
+    """Parse a supported CSV collection export at path into a Collection."""
     return Collection(parse_moxfield_csv(path))
 
 

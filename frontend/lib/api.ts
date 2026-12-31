@@ -4,7 +4,8 @@ export const apiBaseUrl = API_BASE_URL.replace(/\/$/, "");
 
 export type CardPresentation = { name: string; display_name: string; image_url: string | null; usd_price: number | null; tcgplayer_id: number | null };
 export type DecklistCard = CardPresentation & { quantity: number; owned_quantity: number; owned: boolean; card_type: string };
-export type DeckMatch = { commander_name: string; identity: string; match_score: number; match_percentage: number; owned_count: number; deck_size: number; image_url: string | null };
+export type Strategy = { slug: string; label: string; count: number };
+export type DeckMatch = { commander_name: string; identity: string; match_score: number; match_percentage: number; owned_count: number; deck_size: number; strategies: Strategy[]; image_url: string | null };
 export type SearchResults = { results: DeckMatch[]; total: number };
 export type ReplacementGroup = {
   tag: string;
@@ -20,6 +21,7 @@ export type DeckAnalysis = {
   replacements_by_tag: ReplacementGroup[]; owned_synergy_cards: string[];
   same_type_replacements: Record<string, string[]>; warnings: string[]; image_url: string | null;
   usd_price: number | null; tcgplayer_id: number | null; partner_commanders?: CardPresentation[];
+  strategies?: Strategy[];
 };
 export type SearchFilters = {
   name?: string;
@@ -32,6 +34,7 @@ export type SearchFilters = {
   only_owned_commanders?: boolean;
   limit?: number;
   offset?: number;
+  strategies?: string[];
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -53,7 +56,7 @@ export function clearCollection() {
 
 export function searchCommanders(filters: SearchFilters) {
   const params = new URLSearchParams();
-  const { exclude_commanders, ...rest } = filters;
+  const { exclude_commanders, strategies, ...rest } = filters;
 
   Object.entries(rest).forEach(([key, value]) => {
     if (value === undefined || value === null || value === false || value === "") return;
@@ -62,6 +65,10 @@ export function searchCommanders(filters: SearchFilters) {
 
   (exclude_commanders ?? []).forEach((name) => {
     if (name.trim()) params.append("exclude_commanders", name);
+  });
+
+  (strategies ?? []).forEach((slug) => {
+    if (slug.trim()) params.append("strategies", slug);
   });
 
   return request<SearchResults>(`/api/search?${params.toString()}`);
@@ -79,4 +86,8 @@ export function getCommanderSuggestions(query: string) {
 
 export function buildCommanderRoute(name: string) {
   return `/commanders/${encodeURIComponent(decodeURIComponent(name))}`;
+}
+
+export function getStrategyOptions() {
+  return request<{ strategies: Strategy[] }>("/api/strategies");
 }

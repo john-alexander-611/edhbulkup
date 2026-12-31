@@ -73,6 +73,12 @@
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 5px 4px 8px; background: #2a2d32; border: 1px solid var(--border-strong); border-radius: 4px; color: #dfe3e8; font-size: 11px; font-weight: 500; line-height: 1.4; }
 .chipRemove { display: grid; place-items: center; width: 17px; height: 17px; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 3px !important; background: transparent !important; color: var(--text-muted) !important; font-size: 15px !important; line-height: 1; }
 .chipRemove:hover { background: #513037 !important; color: #ff9aa3 !important; }
+.strategyOptions { display: flex; flex-wrap: wrap; gap: 6px; }
+.strategyChip { min-height: 30px !important; padding: 5px 9px !important; border: 1px solid var(--border-strong) !important; border-radius: 999px !important; background: var(--surface-raised) !important; color: var(--text-muted) !important; font-size: 11px !important; font-weight: 650 !important; text-align: center !important; }
+.strategyChip:hover { border-color: var(--accent) !important; color: var(--text) !important; }
+.strategyChipActive { border-color: var(--accent-strong) !important; background: #163b57 !important; color: #91d4ff !important; }
+.resultStrategies { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.resultStrategies span { padding: 3px 6px; border: 1px solid #326992; border-radius: 999px; background: #162938; color: #91d4ff; font-size: 9px; font-weight: 650; }
 
 @media (max-width: 800px) {
 	.shell { padding: 18px 16px 36px; overflow-x: hidden; }

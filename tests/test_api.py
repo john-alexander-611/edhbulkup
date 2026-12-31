@@ -208,6 +208,7 @@ def test_search_applies_filters_pagination_and_commander_presentation(monkeypatc
                 "match_percentage": 50.0,
                 "owned_count": 1,
                 "deck_size": 2,
+                "strategies": [],
                 "image_url": "https://example.com/alpha mage.jpg",
             }
         ],

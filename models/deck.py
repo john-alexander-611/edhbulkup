@@ -40,6 +40,7 @@ class Deck:
     cards: frozenset[str]
     categories: dict[str, list[dict]] | None = None
     average_decklist: tuple[str, ...] = ()
+    strategies: tuple[dict, ...] = ()
 
     @classmethod
     def from_json(cls, name: str, data: dict) -> "Deck":
@@ -59,6 +60,16 @@ class Deck:
             commander=commander,
             cards=cards,
             average_decklist=average_decklist,
+            strategies=tuple(
+                {
+                    "slug": str(item.get("slug") or "").strip().lower(),
+                    "label": str(item.get("label") or "").strip(),
+                    "count": int(item.get("count") or 0),
+                }
+                for item in (data.get("strategies") or [])
+                if isinstance(item, dict)
+                and str(item.get("slug") or "").strip()
+            ),
         )
 
     @property

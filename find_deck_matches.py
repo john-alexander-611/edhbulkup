@@ -102,6 +102,39 @@ def get_commander_suggestions(query: str, limit: int = 10) -> list[str]:
     return matches[:limit]
 
 
+STRATEGY_TAXONOMY = (
+    "infect", "plus-1-plus-1-counters", "proliferate", "planeswalkers",
+    "control", "combo", "aristocrats", "sacrifice", "reanimator",
+    "lifegain", "tokens", "graveyard", "extra-turns", "voltron",
+    "stax", "ramp", "card-draw", "tribal", "artifacts", "enchantments",
+)
+
+
+def get_strategy_options() -> list[dict]:
+    """Return strategy choices that exist in the cached commander data."""
+    available = {
+        strategy["slug"]: strategy["label"]
+        for deck in get_decks().values()
+        for strategy in deck.strategies
+        if strategy["slug"]
+    }
+    return [
+        {"slug": slug, "label": available.get(slug, slug.replace("-", " ").title())}
+        for slug in STRATEGY_TAXONOMY
+        if slug in available
+    ]
+
+
+def filter_strategies(selected):
+    """Require every selected strategy to be in a deck's top five tags."""
+    selected_slugs = {str(slug).strip().lower() for slug in selected if str(slug).strip()}
+    if not selected_slugs:
+        return lambda deck: True
+    return lambda deck: selected_slugs.issubset({
+        strategy["slug"] for strategy in deck.strategies[:5]
+    })
+
+
 if __name__ == "__main__":
     find_decks(filters=[
         filter_face_commanders,

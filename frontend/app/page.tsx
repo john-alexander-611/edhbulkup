@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useEffect, useState, useRef } from "react";
-import { buildCommanderRoute, clearCollection, getCommanderSuggestions, searchCommanders, uploadCollection, type DeckMatch } from "@/lib/api";
+import { buildCommanderRoute, clearCollection, getCommanderSuggestions, getStrategyOptions, searchCommanders, uploadCollection, type DeckMatch, type Strategy } from "@/lib/api";
 import styles from "./page.module.css";
 import { Analytics } from "@vercel/analytics/next"
 
@@ -66,7 +66,7 @@ export default function HomePage() {
   const [excludePartners, setExcludePartners] = useState(true);
   const [onlyOwnedCommanders, setOnlyOwnedCommanders] = useState(true);
   const [results, setResults] = useState<DeckMatch[]>([]);
-  const [message, setMessage] = useState("Upload your collection to begin (.csv exports from Moxfield/Archidekt, or .txt), or try our sample collection to see how it works!");
+  const [message, setMessage] = useState("Upload your collection to begin (.csv exports from Moxfield, Archidekt, Dragon Shield, or Sorted, or .txt), or try our sample collection to see how it works!");
   const [loading, setLoading] = useState(false);
   const [totalResults, setTotalResults] = useState(0);
   const [page, setPage] = useState(1);
@@ -77,6 +77,8 @@ export default function HomePage() {
   const [excludedSuggestions, setExcludedSuggestions] = useState<string[]>([]);
   const [showExcludedSuggestions, setShowExcludedSuggestions] = useState(false);
   const excludedSuggestionTimeout = useRef<NodeJS.Timeout | null>(null);
+  const [strategyOptions, setStrategyOptions] = useState<Strategy[]>([]);
+  const [selectedStrategies, setSelectedStrategies] = useState<string[]>([]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -100,7 +102,7 @@ export default function HomePage() {
       setExcludePartners(session.excludePartners ?? true);
       setOnlyOwnedCommanders(session.onlyOwnedCommanders ?? true);
       setResults(Array.isArray(session.results) ? session.results : []);
-      setMessage(session.message ?? "Upload your collection to begin. .csv exports from Moxfield and Archidekt are supported, as well as .txt files with quantity and cardname.");
+      setMessage(session.message ?? "Upload your collection to begin. CSV exports from Moxfield, Archidekt, Dragon Shield, and Sorted are supported, as well as TXT files with quantity and card name.");
 
       if (session.fileName && session.fileDataUrl) {
         void (async () => {
@@ -116,6 +118,7 @@ export default function HomePage() {
                 contains: (session.contains ?? []).join(""),
                 exclude: (session.exclude ?? []).join(""),
                 exclude_commanders: session.excludedCommanders ?? [],
+                strategies: selectedStrategies,
                 exclude_face: session.excludeFace ?? true,
                 exclude_partners: session.excludePartners ?? true,
                 only_owned_commanders: session.onlyOwnedCommanders ?? true,
@@ -306,6 +309,7 @@ export default function HomePage() {
         contains: contains.join(""),
         exclude: exclude.join(""),
         exclude_commanders: excludedCommanders,
+        strategies: selectedStrategies,
         exclude_face: excludeFace,
         exclude_partners: excludePartners,
         only_owned_commanders: onlyOwnedCommanders,
@@ -335,9 +339,10 @@ export default function HomePage() {
       setTotalResults(0);
       setPage(1);
       setCommanderName("");
+      setSelectedStrategies([]);
       setSuggestions([]);
       setShowSuggestions(false);
-      setMessage("Upload your collection to begin (.csv exports from Moxfield/Archidekt, or .txt), or try our sample collection to see how it works!");
+      setMessage("Upload your collection to begin (CSV exports from Moxfield, Archidekt, Dragon Shield, or Sorted, or TXT), or try our sample collection to see how it works!");
       window.localStorage.removeItem(STORAGE_KEY);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to clear collection.");
@@ -349,7 +354,7 @@ export default function HomePage() {
   async function handleSearch(event: FormEvent) {
     event.preventDefault();
     if (!file) {
-      setMessage("Upload your collection before searching. .csv exports from Moxfield and Archidekt are supported, as well as .txt files with quantity and cardname.");
+      setMessage("Upload your collection before searching. CSV exports from Moxfield, Archidekt, Dragon Shield, and Sorted are supported, as well as TXT files with quantity and card name.");
       return;
     }
     await fetchPage(1);
@@ -365,6 +370,7 @@ export default function HomePage() {
         contains: contains.join(""),
         exclude: exclude.join(""),
         exclude_commanders: excludedCommanders,
+        strategies: selectedStrategies,
         exclude_face: excludeFace,
         exclude_partners: excludePartners,
         only_owned_commanders: onlyOwnedCommanders,
@@ -384,6 +390,12 @@ export default function HomePage() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    void getStrategyOptions()
+      .then((result) => setStrategyOptions(result.strategies))
+      .catch(() => setStrategyOptions([]));
+  }, []);
 
   return (
     <main className={styles.shell} data-testid="main-shell">
@@ -473,6 +485,29 @@ export default function HomePage() {
                     <label title="Exclude any commanders you don't already own"><input type="checkbox" checked={onlyOwnedCommanders} onChange={() => setOnlyOwnedCommanders((value) => !value)} data-testid="only-owned-checkbox" /> Only Owned Commanders</label>
                   </div>
                 </label>
+                <label className={styles.field}>Community strategies (top 5 — match all selected)
+                  <div className={styles.strategyOptions} data-testid="strategy-options">
+                    {strategyOptions.map((strategy) => {
+                      const selected = selectedStrategies.includes(strategy.slug);
+                      return (
+                        <button
+                          type="button"
+                          key={strategy.slug}
+                          className={`${styles.strategyChip} ${selected ? styles.strategyChipActive : ""}`}
+                          onClick={() => setSelectedStrategies((current) =>
+                            current.includes(strategy.slug)
+                              ? current.filter((slug) => slug !== strategy.slug)
+                              : [...current, strategy.slug]
+                          )}
+                          data-testid={`strategy-option-${strategy.slug}`}
+                        >
+                          {strategy.label}
+                        </button>
+                      );
+                    })}
+                    {strategyOptions.length === 0 && <span className={styles.hint}>Strategy data is not available in the current cache.</span>}
+                  </div>
+                </label>
             </div>
           </form>
         </aside>
@@ -506,7 +541,15 @@ export default function HomePage() {
                 )}
                 {result.image_url ? <img className={styles.resultPreview} src={result.image_url} alt="" /> : null}
               </div>
-              <div className={styles.resultMeta}><h3>{result.commander_name}</h3><p>{result.owned_count} of {result.deck_size} cards owned</p></div>
+              <div className={styles.resultMeta}>
+                <h3>{result.commander_name}</h3>
+                <p>{result.owned_count} of {result.deck_size} cards owned</p>
+                {result.strategies?.length ? (
+                  <div className={styles.resultStrategies} data-testid={`commander-result-strategies-${result.commander_name}`}>
+                    {result.strategies.slice(0, 3).map((strategy) => <span key={strategy.slug}>{strategy.label}</span>)}
+                  </div>
+                ) : null}
+              </div>
               <strong data-testid={`commander-result-percentage-${result.commander_name}`}>{result.match_percentage.toFixed(1)}%</strong>
             </Link>
           ))}
